@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>かけざんを見てみよう！</title>
+  <style>
+    /* ページ全体のスタイル */
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      font-family: 'Zen Maru Gothic', sans-serif;
+      background-color: #ffffff;
+    }
+    h1 {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      text-align: center;
+      font-size: 32px;
+      letter-spacing: 2px;
+      font-weight: 700;
+      margin: 20px 0 16px;
+      color: #ff6347;
+    }
+    /* 外枠ラッパー：固定幅 440px（11セル×40px） */
+    .grid-wrapper {
+      width: 440px;
+      border: 3px solid #ffcc00;
+      border-radius: 10px;
+      background-color: #ffebcd;
+    }
+    /* 内部グリッド：11×11セル */
+    .multiplication-grid {
+      display: grid;
+      grid-template-columns: repeat(11, 40px);
+      grid-template-rows: repeat(11, 40px);
+      width: 440px;
+      height: 440px;
+    }
+    /* 各セルは固定サイズ 40px×40px、ボーダーは内側に含む */
+    .multiplication-grid > div {
+      box-sizing: border-box;
+      border: 1px solid #ffa07a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+    }
+    /* 左下隅は空セル */
+    .corner {
+      border: none;
+      background-color: transparent;
+    }
+    /* 軸ボタン共通スタイル */
+    .axis-button {
+      font-size: 22px;
+      background-color: #ffdab9;
+      color: #ff4500;
+      font-weight: bold;
+      border: none;
+      outline: none;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    .axis-button:hover {
+      background-color: #ffcc99;
+    }
+    .axis-button.selected {
+      background-color: #add8e6;
+    }
+    /* 掛け算マス目のセル */
+    .cell {
+      background-color: #fff5e1;
+    }
+    /* セル内の丸 */
+    .circle {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+      opacity: 0;
+      transform: scale(0);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .circle.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+    /* 計算結果の表示 */
+    .result {
+      font-size: 42px;
+      font-weight: bold;
+      margin-top: 16px;
+      color: #ff4500;
+    }
+    /* 式の言語化 */
+    .explanation {
+      font-size: 28px;
+      font-weight: bold;
+      margin-top: 8px;
+      color: #e67300;
+      min-height: 40px;
+    }
+    /* 累計表示 */
+    .running-total {
+      font-size: 24px;
+      font-weight: bold;
+      margin-top: 8px;
+      color: #4a90d9;
+      min-height: 34px;
+    }
+    /* 再生ボタン */
+    .play-button {
+      font-size: 20px;
+      font-weight: bold;
+      margin-top: 12px;
+      padding: 8px 24px;
+      background-color: #4caf50;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.2);
+    }
+    .play-button:hover {
+      background-color: #43a047;
+    }
+    /* グループごとの色 */
+    .group-color-1  { background-color: #ff6b6b; }
+    .group-color-2  { background-color: #ffa94d; }
+    .group-color-3  { background-color: #ffd43b; }
+    .group-color-4  { background-color: #69db7c; }
+    .group-color-5  { background-color: #38d9a9; }
+    .group-color-6  { background-color: #4dabf7; }
+    .group-color-7  { background-color: #748ffc; }
+    .group-color-8  { background-color: #b197fc; }
+    .group-color-9  { background-color: #f783ac; }
+    .group-color-10 { background-color: #e8590c; }
+  </style>
+</head>
+<body>
+  <h1>かけざんを見てみよう！</h1>
+
+  <!-- 外枠ラッパー -->
+  <div class="grid-wrapper">
+    <!-- 内部グリッド（11×11セル） -->
+    <div class="multiplication-grid" id="multiplication-grid">
+      <!-- セルは JavaScript により生成 -->
+    </div>
+  </div>
+
+  <p class="result" id="result">1 × 1 = 1</p>
+  <p class="explanation" id="explanation">1が 1こ分 で 1</p>
+  <p class="running-total" id="running-total"></p>
+  <button class="play-button" id="play-button">もういちど見る</button>
+
+  <script>
+    const gridContainer = document.getElementById("multiplication-grid");
+    const resultEl = document.getElementById("result");
+    const explanationEl = document.getElementById("explanation");
+    const runningTotalEl = document.getElementById("running-total");
+    const playButton = document.getElementById("play-button");
+
+    let selectedX = 1;
+    let selectedY = 1;
+    let animationTimers = [];
+
+    const GROUP_COLORS = [
+      "group-color-1", "group-color-2", "group-color-3", "group-color-4", "group-color-5",
+      "group-color-6", "group-color-7", "group-color-8", "group-color-9", "group-color-10"
+    ];
+
+    function cancelAnimation() {
+      animationTimers.forEach(id => clearTimeout(id));
+      animationTimers = [];
+    }
+
+    function buildGrid() {
+      gridContainer.innerHTML = "";
+      /*
+         グリッドの配置（行、列を1～11とする）：
+         - 【縦軸ボタン】：行 1～10, 列 1
+           → 表示する数字は (11 - row)（上部が10、下部が1）
+         - 【掛け算セル】：行 1～10, 列 2～11
+           → 横軸の数字は (col - 1)、縦軸の数字は (11 - row)
+         - 【横軸ボタン】：行 11, 列 2～11
+           → 表示する数字は (col - 1)（左側が1、右側が10）
+         - 【左下隅】：行 11, 列 1 → 空セル
+      */
+      for (let row = 1; row <= 11; row++) {
+        for (let col = 1; col <= 11; col++) {
+          const cell = document.createElement("div");
+
+          if (row <= 10 && col === 1) {
+            // 縦軸ボタン（第一項）
+            const num = 11 - row;
+            const btn = document.createElement("button");
+            btn.textContent = num;
+            btn.classList.add("axis-button");
+            if (num === selectedY) {
+              btn.classList.add("selected");
+            }
+            btn.addEventListener("click", () => {
+              selectedY = num;
+              updateGrid();
+            });
+            cell.appendChild(btn);
+          } else if (row === 11 && col === 1) {
+            cell.classList.add("corner");
+          } else if (row === 11 && col > 1) {
+            // 横軸ボタン（第二項）
+            const num = col - 1;
+            const btn = document.createElement("button");
+            btn.textContent = num;
+            btn.classList.add("axis-button");
+            if (num === selectedX) {
+              btn.classList.add("selected");
+            }
+            btn.addEventListener("click", () => {
+              selectedX = num;
+              updateGrid();
+            });
+            cell.appendChild(btn);
+          } else if (row <= 10 && col > 1) {
+            // 掛け算マス目
+            cell.classList.add("cell");
+            const hor = col - 1;
+            const ver = 11 - row;
+            // 赤い丸を表示する条件：第二項が選択値以下、かつ第一項が選択値以下
+            if (hor <= selectedX && ver <= selectedY) {
+              const circle = document.createElement("div");
+              circle.classList.add("circle");
+              circle.classList.add(GROUP_COLORS[(hor - 1) % 10]);
+              circle.dataset.col = hor;
+              cell.appendChild(circle);
+            }
+          }
+          gridContainer.appendChild(cell);
+        }
+      }
+    }
+
+    function animateCircles() {
+      cancelAnimation();
+
+      const delay = 400;
+      let runningSum = 0;
+
+      resultEl.textContent = `${selectedY} × ${selectedX} = ?`;
+      explanationEl.textContent = `${selectedY}が ${selectedX}こ分 で …`;
+      runningTotalEl.textContent = "";
+
+      for (let c = 1; c <= selectedX; c++) {
+        const timer = setTimeout(() => {
+          // この列の丸を表示
+          const circles = gridContainer.querySelectorAll(`.circle[data-col="${c}"]`);
+          circles.forEach(circle => circle.classList.add("visible"));
+
+          // 累計を更新
+          runningSum += selectedY;
+          const parts = [];
+          for (let i = 1; i <= c; i++) {
+            parts.push(selectedY);
+          }
+          runningTotalEl.textContent = parts.join(" + ") + " = " + runningSum;
+
+          // 最後の列で最終結果を表示
+          if (c === selectedX) {
+            resultEl.textContent = `${selectedY} × ${selectedX} = ${selectedY * selectedX}`;
+            explanationEl.textContent = `${selectedY}が ${selectedX}こ分 で ${selectedY * selectedX}`;
+          }
+        }, delay * c);
+        animationTimers.push(timer);
+      }
+
+      // selectedX が 0 の場合（通常ないが安全策）
+      if (selectedX === 0) {
+        resultEl.textContent = `${selectedY} × 0 = 0`;
+        explanationEl.textContent = `${selectedY}が 0こ分 で 0`;
+        runningTotalEl.textContent = "";
+      }
+    }
+
+    function updateGrid() {
+      buildGrid();
+      animateCircles();
+    }
+
+    playButton.addEventListener("click", () => {
+      buildGrid();
+      animateCircles();
+    });
+
+    updateGrid();
+  </script>
+</body>
+</html>
